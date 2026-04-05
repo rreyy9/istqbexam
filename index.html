@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISTQB CTFL v4.0 - Exam Practice</title>
+    <script>(function(){var t=localStorage.getItem('theme');if(!t)t=window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})()</script>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- HOME SCREEN -->
+        <div id="screen-home" class="screen active">
+            <header class="app-header">
+                <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
+                    <svg id="theme-icon-sun" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="display:none;">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
+                    </svg>
+                    <svg id="theme-icon-moon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
+                    </svg>
+                </button>
+                <h1>ISTQB CTFL v4.0</h1>
+                <p class="subtitle" id="app-subtitle">Exam Practice - Sample A</p>
+            </header>
+            <div class="exam-selector">
+                <span class="exam-selector-label">Exam Sample:</span>
+                <div class="exam-tabs" id="exam-tabs">
+                    <button class="exam-tab active" data-exam="A">Sample A</button>
+                    <button class="exam-tab" data-exam="B">Sample B</button>
+                    <button class="exam-tab" data-exam="All">All Combined</button>
+                </div>
+            </div>
+            <p class="home-intro">Select a chapter you have studied to test your knowledge.</p>
+            <div id="chapter-grid" class="chapter-grid">
+                <!-- Populated by app.js -->
+            </div>
+        </div>
+
+        <!-- CONFIRMATION SCREEN -->
+        <div id="screen-confirm" class="screen">
+            <div class="confirm-card">
+                <a href="#" id="confirm-back" class="back-link">&larr; Back to chapters</a>
+                <div class="confirm-chapter-badge" id="confirm-badge"></div>
+                <h2 id="confirm-title"></h2>
+                <div class="confirm-details">
+                    <div class="confirm-stat">
+                        <span class="stat-number" id="confirm-count"></span>
+                        <span class="stat-label">Questions</span>
+                    </div>
+                    <div class="confirm-stat">
+                        <span class="stat-number" id="confirm-points"></span>
+                        <span class="stat-label">Points</span>
+                    </div>
+                    <div class="confirm-stat">
+                        <span class="stat-number">65%</span>
+                        <span class="stat-label">To Pass</span>
+                    </div>
+                </div>
+                <p id="confirm-multiselect-note" class="confirm-note" style="display:none;">
+                    Some questions require selecting TWO answers.
+                </p>
+                <p class="confirm-prompt">Are you ready to begin?</p>
+                <button id="btn-start-quiz" class="btn btn-primary btn-lg">Begin Quiz</button>
+            </div>
+        </div>
+
+        <!-- QUIZ SCREEN -->
+        <div id="screen-quiz" class="screen">
+            <div class="quiz-header">
+                <div class="quiz-progress-info">
+                    <span id="quiz-chapter-label" class="quiz-chapter-label"></span>
+                    <span id="quiz-progress-text" class="quiz-progress-text"></span>
+                </div>
+                <div class="quiz-progress-bar">
+                    <div id="quiz-progress-fill" class="quiz-progress-fill"></div>
+                </div>
+            </div>
+            <div class="quiz-body">
+                <div id="quiz-question-area" class="quiz-question-area">
+                    <!-- Populated by quiz.js -->
+                </div>
+            </div>
+            <div class="quiz-footer">
+                <button id="btn-prev" class="btn btn-secondary">Previous</button>
+                <button id="btn-next" class="btn btn-primary">Next</button>
+                <button id="btn-finish" class="btn btn-finish" style="display:none;">Finish Quiz</button>
+            </div>
+        </div>
+
+        <!-- RESULTS SCREEN -->
+        <div id="screen-results" class="screen">
+            <div class="results-container">
+                <h2 class="results-heading">Quiz Results</h2>
+                <div class="score-card" id="score-card">
+                    <div class="score-ring-container">
+                        <div class="score-ring" id="score-ring">
+                            <span class="score-percentage" id="score-percentage"></span>
+                        </div>
+                    </div>
+                    <div class="score-details">
+                        <p class="score-fraction" id="score-fraction"></p>
+                        <p class="score-verdict" id="score-verdict"></p>
+                    </div>
+                </div>
+
+                <div class="section-breakdown" id="section-breakdown">
+                    <h3>Performance by Section</h3>
+                    <div id="section-breakdown-list"></div>
+                </div>
+
+                <div class="question-review" id="question-review">
+                    <h3>Question Review</h3>
+                    <div id="question-review-list"></div>
+                </div>
+
+                <div class="results-actions">
+                    <button id="btn-retake" class="btn btn-primary">Retake Quiz</button>
+                    <button id="btn-back-home" class="btn btn-secondary">Back to Chapters</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/quiz.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
