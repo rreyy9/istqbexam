@@ -447,6 +447,8 @@ After adding a new exam sample, verify:
 - [ ] Syllabus section references are correct for all incorrect answers
 - [ ] Encoded answers decode to the expected values
 - [ ] Questions without `stem` (using `stemAfterTable`/`stemAfterList` only) render correctly in results
+- [ ] Full question content (scenario, stem, stemList, tableHtml, stemAfterTable, stemAfterList) displays correctly in the expandable results review for both correct and incorrect answers
+- [ ] Answer options in results review are visually highlighted: green solid border for correctly selected, red solid border for incorrectly selected, green dashed border for correct but missed
 
 ---
 
@@ -459,3 +461,4 @@ After adding a new exam sample, verify:
 - **Responsive** - works on desktop (2-column grid) and mobile (single column)
 - **Pass threshold** - 65% matching the real ISTQB exam
 - **Scoring** - all-or-nothing for multi-select (must select both correct options, no partial credit)
+- **Results review** - expandable question review shows the full question content (scenario, stem, lists, tables) and all answer options with visual highlighting indicating what the user selected vs. the correct answer. Applies to both correct and incorrect questions. Uses `renderReviewQuestionContent()` in `quiz.js`

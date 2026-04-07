@@ -253,7 +253,7 @@ document.addEventListener("DOMContentLoaded", function () {
             appState.selectedExam = btn.dataset.exam;
             document.querySelectorAll(".exam-tab").forEach(t => t.classList.remove("active"));
             btn.classList.add("active");
-            const subtitle = appState.selectedExam === "All" ? "Exam Practice - All Samples" : "Exam Practice - Sample " + appState.selectedExam;
+            const subtitle = "Exam Practice - Sample " + appState.selectedExam;
             document.getElementById("app-subtitle").textContent = subtitle;
             renderHome();
         }
