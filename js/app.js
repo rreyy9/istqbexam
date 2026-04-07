@@ -35,7 +35,9 @@ const appState = {
     currentQuestionIndex: 0,
     answers: {},
     startTime: null,
-    endTime: null
+    endTime: null,
+    isCustomExam: false,
+    customExamMap: {}
 };
 
 function showScreen(screenName) {
@@ -45,7 +47,26 @@ function showScreen(screenName) {
     window.scrollTo(0, 0);
 }
 
+function renderExamTabs() {
+    const container = document.getElementById("exam-tabs");
+    container.innerHTML = "";
+    const exams = getAvailableExams();
+    exams.forEach(exam => {
+        const btn = document.createElement("button");
+        btn.className = "exam-tab" + (exam === appState.selectedExam && !appState.isCustomExam ? " active" : "");
+        btn.dataset.exam = exam;
+        btn.textContent = "Sample " + exam;
+        container.appendChild(btn);
+    });
+    const customBtn = document.createElement("button");
+    customBtn.className = "exam-tab" + (appState.isCustomExam ? " active" : "");
+    customBtn.dataset.exam = "custom";
+    customBtn.textContent = "Custom";
+    container.appendChild(customBtn);
+}
+
 function renderHome() {
+    renderExamTabs();
     const grid = document.getElementById("chapter-grid");
     grid.innerHTML = "";
     const exam = appState.selectedExam;
@@ -217,8 +238,130 @@ function finishQuiz() {
 
 function showResults() {
     const results = computeResults(appState.questions, appState.answers);
-    renderResults(results, appState.questions, appState.answers, appState.selectedChapter);
+    const chapterId = appState.isCustomExam ? null : appState.selectedChapter;
+    renderResults(results, appState.questions, appState.answers, chapterId);
     showScreen("results");
+}
+
+// ===== CUSTOM EXAM BUILDER =====
+
+function showBuilder() {
+    appState.isCustomExam = true;
+    const exams = getAvailableExams();
+    const defaultExam = exams[0] || "A";
+
+    // Restore from localStorage or initialize defaults
+    const saved = localStorage.getItem("customExamMap");
+    if (saved) {
+        try {
+            appState.customExamMap = JSON.parse(saved);
+            // Validate saved selections against available exams
+            CHAPTERS.forEach(ch => {
+                if (!exams.includes(appState.customExamMap[ch.id])) {
+                    appState.customExamMap[ch.id] = defaultExam;
+                }
+            });
+        } catch (e) {
+            appState.customExamMap = {};
+        }
+    }
+
+    // Fill in any missing chapters
+    CHAPTERS.forEach(ch => {
+        if (!appState.customExamMap[ch.id]) {
+            appState.customExamMap[ch.id] = defaultExam;
+        }
+    });
+
+    renderBuilder();
+    document.getElementById("app-subtitle").textContent = "Exam Practice - Custom Exam";
+    renderExamTabs();
+    showScreen("builder");
+}
+
+function renderBuilder() {
+    const grid = document.getElementById("builder-grid");
+    grid.innerHTML = "";
+    const exams = getAvailableExams();
+
+    CHAPTERS.forEach(ch => {
+        const color = CHAPTER_COLORS[ch.id];
+        const selectedExam = appState.customExamMap[ch.id];
+        const count = getChapterQuestionCount(ch.id, selectedExam);
+
+        const card = document.createElement("div");
+        card.className = "builder-card";
+        card.style.borderLeftColor = color;
+
+        let togglesHTML = exams.map(exam =>
+            `<button class="exam-toggle${exam === selectedExam ? " active" : ""}" data-chapter="${ch.id}" data-exam="${exam}">${exam}</button>`
+        ).join("");
+
+        card.innerHTML = `
+            <div class="builder-card-info">
+                <span class="chapter-number" style="background:${color}">Ch. ${ch.id}</span>
+                <div class="builder-card-title">${ch.title}</div>
+            </div>
+            <div class="builder-card-right">
+                <div class="exam-toggle-row">${togglesHTML}</div>
+                <span class="builder-question-count">${count} question${count !== 1 ? "s" : ""}</span>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+
+    updateBuilderTotal();
+
+    // Bind toggle clicks
+    grid.addEventListener("click", function (e) {
+        const btn = e.target.closest(".exam-toggle");
+        if (!btn) return;
+        const chapterId = parseInt(btn.dataset.chapter);
+        const exam = btn.dataset.exam;
+        appState.customExamMap[chapterId] = exam;
+        localStorage.setItem("customExamMap", JSON.stringify(appState.customExamMap));
+        renderBuilder();
+    });
+}
+
+function updateBuilderTotal() {
+    const questions = getCustomExamQuestions(appState.customExamMap);
+    document.getElementById("builder-total").textContent = `Total: ${questions.length} questions`;
+}
+
+function showCustomConfirmation() {
+    const questions = getCustomExamQuestions(appState.customExamMap);
+    const count = questions.length;
+
+    document.getElementById("confirm-badge").textContent = "Custom Exam";
+    document.getElementById("confirm-badge").style.background = "var(--primary)";
+    document.getElementById("confirm-title").textContent = "Mixed chapters from multiple samples";
+    document.getElementById("confirm-count").textContent = count;
+    document.getElementById("confirm-points").textContent = count;
+
+    const hasMultiSelect = questions.some(q => q.isMultiSelect);
+    document.getElementById("confirm-multiselect-note").style.display = hasMultiSelect ? "block" : "none";
+
+    showScreen("confirm");
+}
+
+function startCustomQuiz() {
+    const questions = getCustomExamQuestions(appState.customExamMap);
+    // Shuffle
+    for (let i = questions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [questions[i], questions[j]] = [questions[j], questions[i]];
+    }
+    appState.questions = questions;
+    appState.currentQuestionIndex = 0;
+    appState.answers = {};
+    appState.startTime = Date.now();
+    appState.endTime = null;
+
+    document.getElementById("quiz-chapter-label").textContent = "Custom Exam";
+
+    showScreen("quiz");
+    renderQuestion();
 }
 
 // Event listeners
@@ -249,24 +392,50 @@ document.addEventListener("DOMContentLoaded", function () {
     // Exam tab clicks
     document.getElementById("exam-tabs").addEventListener("click", function (e) {
         const btn = e.target.closest("[data-exam]");
-        if (btn) {
-            appState.selectedExam = btn.dataset.exam;
-            document.querySelectorAll(".exam-tab").forEach(t => t.classList.remove("active"));
-            btn.classList.add("active");
-            const subtitle = "Exam Practice - Sample " + appState.selectedExam;
-            document.getElementById("app-subtitle").textContent = subtitle;
-            renderHome();
+        if (!btn) return;
+        if (btn.dataset.exam === "custom") {
+            showBuilder();
+            return;
         }
+        appState.selectedExam = btn.dataset.exam;
+        appState.isCustomExam = false;
+        document.querySelectorAll(".exam-tab").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("app-subtitle").textContent = "Exam Practice - Sample " + appState.selectedExam;
+        renderHome();
+    });
+
+    // Builder back
+    document.getElementById("builder-back").addEventListener("click", function (e) {
+        e.preventDefault();
+        appState.isCustomExam = false;
+        showScreen("home");
+        renderHome();
+    });
+
+    // Start custom exam from builder
+    document.getElementById("btn-start-custom").addEventListener("click", function () {
+        showCustomConfirmation();
     });
 
     // Confirmation back
     document.getElementById("confirm-back").addEventListener("click", function (e) {
         e.preventDefault();
-        showScreen("home");
+        if (appState.isCustomExam) {
+            showBuilder();
+        } else {
+            showScreen("home");
+        }
     });
 
     // Start quiz
-    document.getElementById("btn-start-quiz").addEventListener("click", startQuiz);
+    document.getElementById("btn-start-quiz").addEventListener("click", function () {
+        if (appState.isCustomExam) {
+            startCustomQuiz();
+        } else {
+            startQuiz();
+        }
+    });
 
     // Quiz navigation
     document.getElementById("btn-prev").addEventListener("click", goPrev);
@@ -274,9 +443,17 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("btn-finish").addEventListener("click", finishQuiz);
 
     // Results actions
-    document.getElementById("btn-retake").addEventListener("click", startQuiz);
+    document.getElementById("btn-retake").addEventListener("click", function () {
+        if (appState.isCustomExam) {
+            startCustomQuiz();
+        } else {
+            startQuiz();
+        }
+    });
     document.getElementById("btn-back-home").addEventListener("click", function () {
+        appState.isCustomExam = false;
         showScreen("home");
+        renderHome();
     });
 
     // Keyboard navigation

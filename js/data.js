@@ -159,3 +159,17 @@ function getQuestionsByChapter(chapterId, exam) {
 function getChapterQuestionCount(chapterId, exam) {
     return QUESTIONS.filter(q => q.chapter === chapterId && q.exam === exam).length;
 }
+
+// Derive available exam letters dynamically from loaded questions
+function getAvailableExams() {
+    return Array.from(new Set(QUESTIONS.map(q => q.exam))).sort();
+}
+
+// Assemble questions from multiple exams using a chapter-to-exam mapping
+function getCustomExamQuestions(chapterExamMap) {
+    let questions = [];
+    for (const [chapterId, exam] of Object.entries(chapterExamMap)) {
+        questions = questions.concat(getQuestionsByChapter(parseInt(chapterId), exam));
+    }
+    return questions;
+}

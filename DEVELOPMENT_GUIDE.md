@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document captures the development structure, process, and methodology used to build the Chapter 1 quiz web app from Exam Sample A. It serves as a repeatable playbook for adding Exam Samples B, C, and D.
+This document captures the development structure, process, and methodology used to build the exam practice web app. It serves as a repeatable playbook for adding new exam samples and understanding the existing features.
 
 ---
 
@@ -24,10 +24,13 @@ ISTQB-CTFL-Exam/
 ├── css/
 │   └── styles.css          # Full responsive styling
 ├── js/
-│   ├── data.js             # Question bank, chapters, LO mapping, answer encoding
-│   ├── app.js              # Screen navigation, state management, events
+│   ├── data.js             # Shared infrastructure: chapters, LO mapping, answer encoding, helpers
+│   ├── data-a.js           # Sample Exam A questions (66 questions)
+│   ├── data-b.js           # Sample Exam B questions (40 questions)
+│   ├── data-c.js           # Sample Exam C questions (40 questions)
+│   ├── app.js              # Screen navigation, state management, events, custom exam builder
 │   └── quiz.js             # Question rendering, scoring, results display
-└── index.html              # Single-page app shell (4 screens)
+└── index.html              # Single-page app shell (5 screens)
 ```
 
 ---
@@ -281,6 +284,7 @@ Each question is a JavaScript object with this structure:
 {
     id: "Q1",                    // Question identifier
     chapter: 1,                  // Chapter number (derived from LO)
+    exam: "A",                   // Exam sample letter ("A", "B", "C", etc.)
     lo: "FL-1.1.1",             // Learning Objective (from answer key)
     kLevel: "K1",               // Knowledge level
     points: 1,                  // Always 1
@@ -360,7 +364,9 @@ function decodeAnswer(encoded) {
 
 ---
 
-## Process for Adding Exam Samples B, C, D
+## Process for Adding New Exam Samples
+
+Samples A, B, and C are already implemented. To add Sample D (or any future sample):
 
 ### 1. Extract Text from the PDFs
 
@@ -369,7 +375,7 @@ Use Python with `pdfplumber`:
 ```python
 import pdfplumber
 
-with pdfplumber.open("Exam/ISTQB_CTFL_v4.0_Sample-Exam-B-Questions_v1.7.pdf") as pdf:
+with pdfplumber.open("Exam/ISTQB_CTFL_v4.0_Sample-Exam-D-Questions_v1.5.pdf") as pdf:
     for page in pdf.pages:
         print(page.extract_text())
 ```
@@ -398,14 +404,32 @@ For each question:
 5. Copy the explanation/justification for each option from the Answers PDF
 6. Flag multi-select questions (5 options, "Select TWO")
 7. Create HTML tables for any embedded tables
+8. Set the `exam` field to the sample letter (e.g., `"D"`)
 
-### 5. Add to data.js
+### 5. Create a New Data File
 
-Append the new questions to the `QUESTIONS` array in `js/data.js`. The `chapter` field automatically routes them to the correct chapter quiz.
+Create `js/data-d.js` following the same pattern as `data-a.js`, `data-b.js`, `data-c.js`. Each file pushes its questions onto the shared `QUESTIONS` array:
 
-### 6. Update the UI to Support Exam Selection
+```javascript
+QUESTIONS.push(
+    { id: "Q1", chapter: 1, exam: "D", lo: "FL-1.1.1", ... },
+    { id: "Q2", chapter: 1, exam: "D", lo: "FL-1.2.1", ... },
+    // ... all questions for this sample
+);
+```
 
-When all 4 samples are loaded, add an exam selector to the home page so users can choose "Sample A", "Sample B", etc. or "All Samples Combined" for a larger question pool per chapter.
+### 6. Add the Script Tag to index.html
+
+Add a single `<script>` tag in `index.html` alongside the other data files:
+
+```html
+<script src="js/data-d.js"></script>
+```
+
+**That's it.** No other code changes are needed. The app auto-discovers available exams:
+- `getAvailableExams()` in `data.js` derives the list of exam letters from the `QUESTIONS` array
+- The home screen exam tabs are dynamically generated and will include "Sample D"
+- The Custom Exam Builder toggle buttons will include "D" for each chapter
 
 ---
 
@@ -455,10 +479,57 @@ After adding a new exam sample, verify:
 ## Architecture Notes
 
 - **No backend required** - entirely static files, opens via `file://` or any HTTP server
-- **Single-page app** - 4 screens toggled via CSS `display` property
-- **State is ephemeral** - no localStorage, no cookies, refreshing resets everything
+- **Single-page app** - 5 screens toggled via CSS `display` property: Home, Builder, Confirmation, Quiz, Results
+- **State** - quiz state is ephemeral (refreshing resets the quiz). Theme preference and custom exam chapter selections are persisted in localStorage.
 - **Keyboard accessible** - Arrow keys for navigation, Enter to proceed
 - **Responsive** - works on desktop (2-column grid) and mobile (single column)
 - **Pass threshold** - 65% matching the real ISTQB exam
 - **Scoring** - all-or-nothing for multi-select (must select both correct options, no partial credit)
 - **Results review** - expandable question review shows the full question content (scenario, stem, lists, tables) and all answer options with visual highlighting indicating what the user selected vs. the correct answer. Applies to both correct and incorrect questions. Uses `renderReviewQuestionContent()` in `quiz.js`
+- **Dynamic exam discovery** - `getAvailableExams()` in `data.js` derives the set of available exams from the QUESTIONS array at runtime, so adding a new `data-X.js` file automatically surfaces its exam in the UI
+
+---
+
+## Custom Exam Builder
+
+The Custom Exam Builder lets users create a mixed exam by selecting which sample to use for each of the 6 chapters. For example: Ch.1 from Sample A, Ch.2 from Sample B, Ch.4 from Sample C, etc.
+
+### How It Works
+
+1. User clicks the "Custom" tab on the home screen
+2. The builder screen (`screen-builder`) shows all 6 chapters, each with toggle buttons for every available exam (A, B, C, etc.)
+3. Clicking a toggle updates `appState.customExamMap` (e.g., `{ 1: "A", 2: "B", 3: "A", 4: "C", 5: "B", 6: "C" }`) and saves it to localStorage
+4. The question count per chapter and total update live
+5. "Start Custom Exam" goes to confirmation, then to quiz with all selected questions shuffled together
+6. The existing quiz engine and results screen work unchanged — `computeResults()` already handles multi-chapter questions via LO-based section grouping
+
+### Key State
+
+```javascript
+appState.isCustomExam  // boolean - true when in custom exam mode
+appState.customExamMap // object - maps chapter ID (1-6) to exam letter ("A", "B", "C", etc.)
+```
+
+### Key Functions (in app.js)
+
+| Function | Purpose |
+|----------|---------|
+| `renderExamTabs()` | Dynamically generates exam tabs from `getAvailableExams()` + "Custom" tab |
+| `showBuilder()` | Initializes customExamMap (from localStorage or defaults), renders builder screen |
+| `renderBuilder()` | Generates the 6 chapter cards with exam toggle buttons |
+| `showCustomConfirmation()` | Populates confirmation screen for custom exam |
+| `startCustomQuiz()` | Assembles questions via `getCustomExamQuestions()`, shuffles, starts quiz |
+
+### Key Functions (in data.js)
+
+| Function | Purpose |
+|----------|---------|
+| `getAvailableExams()` | Returns sorted array of exam letters derived from QUESTIONS array |
+| `getCustomExamQuestions(chapterExamMap)` | Assembles questions from multiple exams based on chapter-to-exam mapping |
+
+### localStorage Keys
+
+| Key | Purpose |
+|-----|---------|
+| `theme` | Dark/light mode preference |
+| `customExamMap` | Saved custom exam chapter selections (JSON object) |
